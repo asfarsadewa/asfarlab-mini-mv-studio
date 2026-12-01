@@ -645,6 +645,18 @@ Before you delete, confirm each item from the code. Read which plates and sprite
 | A pusher flickers on a path | A clip with no root motion, such as `push`, has no stride. Step its frames by time. Step a walk with root motion by distance |
 | A child stands as tall as an adult | Catalog models stand 2.14 units tall, a child too. Bake a child at a lower `ppu`, about 0.75 of the adult value for a child of 6 |
 | A vehicle bakes end-on | A model from Hunyuan3D can lie along a different axis. Check one frame. Bake at a heading 90 degrees away if the side does not face the camera |
+| People on a wide sea plate are specks | Boats and barges at true scale put people near 6 `ppu`. A 3x mid shot does not save them. Paint a close plate of one deck or one boat, and bake the action there near 20 `ppu` |
+| The painter adds a prop you asked it to keep out | A close plate can come back with a boat or a cart. If it fits the story, stage people in it and drop the separate prop. Check the scale with a proof first |
+| The rig finds no hero.blend | `hero.py rig` needs `motions/idle.glb` in the hero folder. Copy the clips before you rig |
+| A scene near the end never plays | The beat grid of a take can stop before the song ends. Then `beat()` snaps a late time back to the last beat. Check the last value in `beats`. Use raw times after it |
+| A still moment needs to read as a photograph | Freeze the frame at the flash, crop the subject, tone it black and white with a white border and hold it on the paper. See `make_print` in `examples/film_code/foto_studio.py` |
+| A person holds the first frame at the start of a scene | `stand()` counts the clip from `t0`. If `t0` is later than the scene start, the first frame holds until `t0`. Start the clip at the scene start |
+| A person stands away from the prop | Do not guess a spot from a still. Read `plate_grid.py` over the plate. Take the spot and the mid shot box from the grid |
+| A seated skirt swells into a blob | Cloth on a sit clip spreads the skirt over the seat and the floor. Bake seated clips without cloth. Keep one costume across the film. Turn cloth off for every clip of that person |
+| A hand-work clip reads as flailing arms from behind | `sew` and `draw` read only from the front. For work at a wall, such as a switchboard, use `paste` from the back |
+| A small object does not read at the scale of the people | Draw it in code as an insert on the paper, as with the card in `examples/film_code/linha_direta.py` and the prints in `examples/film_code/foto_studio.py` |
+| A vehicle on a diagonal track looks skewed | Read the slope of the track on screen. The ground angle from the screen horizontal has a tangent of twice that slope. Bake the vehicle at the heading that matches. A slope of 0.46 gives about 43 degrees. A train that runs up and left then takes heading 225. See `examples/film_code/lori.py` |
+| Javanese lyrics sing with the wrong vowels | Lyria sings the written vowels. Write each word as it is sung, such as ono, podho and teko. Keep the lines short |
 
 ## Work in parallel
 

@@ -15,9 +15,10 @@ NOTES_LOCK = threading.Lock()
 
 class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
-        if self.path == "/":
+        if self.path == "/" or self.path.startswith("/?"):
+            # Keep the query, so that /?film=<id> opens that film.
             self.send_response(302)
-            self.send_header("Location", "/tools/review/index.html")
+            self.send_header("Location", "/tools/review/index.html" + self.path[1:])
             self.end_headers()
             return
         if self.path == "/api/films":
