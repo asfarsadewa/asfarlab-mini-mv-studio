@@ -90,11 +90,21 @@ Do not run `lyria.py` before the owner approves the lyrics.
 
 ## Step 2: Make the song
 
-Run this command. It skips a complete take. A complete take has audio and a receipt. If the receipt is missing, the tool replaces the audio. An approved film keeps its audio.
+Run this command. It skips a complete take. A complete take has audio and a receipt. The receipt holds the SHA-256 of the audio.
 
 ```bash
 python tools/lyria.py mvs/<id>
 ```
+
+Each run sends one paid request for each missing take, at most. The tool does not retry. These rules protect the spend:
+
+- An approved film never generates. The tool only reports its takes. To make a new take after approval, the owner must remove `approved` from the brief.
+- If a local step fails after a paid response, the tool keeps the response in `music/.pending/<take>/`. The take shows `PENDING`. Fix the cause. Then run `python tools/lyria.py mvs/<id> --recover`. `--recover` never sends a request.
+- Audio without a receipt shows `ORPHAN`. The tool does not replace it. `--recover` keeps the audio and writes a receipt. That receipt marks the request as unknown. Delete the audio only if you want a new paid take.
+- Each take holds `music/<take>.lock` during a run. A second run on the same take shows `BUSY`. If no run is active, delete the lock.
+- A receipt with a different SHA-256 shows `MISMATCH`. The tool does not replace the take.
+- A timeout is ambiguous. The service can finish the take and charge for it. Run again only if you accept a second charge.
+- `tests/test_lyria.py` checks these rules offline. Run `python -m unittest tests.test_lyria` after a change to `lyria.py`.
 
 - Ask for a complete song of about 1:30. It must feel finished, with a real ending.
 - Name each section in the prompt: short intro, verse, pre-chorus, chorus, short bridge, final chorus and outro.
@@ -513,7 +523,7 @@ Before you delete, confirm each item from the code. Read which plates and sprite
 | Blender rejects render paths in sandbox temp folders | Set `TEMP` and `TMP` to a film-local `build/` folder for Blender subprocesses |
 | A large Chinese caption is cut off | Check glyph height as well as width. Give both subtitle lines enough vertical space |
 | Lyria rushes the lyrics and leaves a long instrumental end | A fast tempo crams the words. Ask for one lyric line every 2 bars. Compare the last sung word with the song length |
-| Lyria blocks a harmless style prompt and names no word | The block can be random. `lyria.py` retries once. If it fails twice, reword the style text |
+| Lyria blocks a harmless style prompt and names no word | The block can be random. `lyria.py` does not retry. Run it once more. If it fails again, reword the style text |
 | Cloth floats up over the head in still air | Set `wind_z` to 0 in the job. The default lift beats gravity at low wind |
 | Cloth pins sit beside the body | Bone points are in rig space. Use `rig.matrix_world` to put each pin in world space before binding the cloth |
 | A generated concept has a dark or glowing background | Check the concept before Tripo. The Serment townsperson came back on black with a glow. The model was still clean. Read it from all sides before you repaint |
@@ -576,6 +586,9 @@ Before you delete, confirm each item from the code. Read which plates and sprite
 | A warm grade turns snow into paper | Warm light on white snow lands on the paper colour, and the island loses its edge. Tint snow cool, such as rose or blue |
 | The trudge clip walks sideways | Library `Injured Walk` turns about 90 degrees from `walking`. Trudge at 315 goes up and right. Trudge at 225 goes up and left. Read the net `path` after each bake |
 | A walker moves backwards | The library carry clip walks the opposite way to the walking clip. Bake carry clips 180 degrees around. Compare the net `path` of each travel sprite with its direction on screen before a render |
+| A person vanishes behind a thin pole | GrabCut `refine` can make a thin pole twice as wide as the painting. Trace a thin pole by hand without `refine`. Read a strip where a person passes behind it |
+| A person behind a coarse polygon loses the legs | A traced polygon around a cart also covers the empty ground between its handles. Stand the person outside the polygon. If the person must stand in a gap, trace the gap |
+| A vehicle leaves through a fence | A cut-out vehicle slides along its facing. Occlusion hides it behind a rail, so it reads as a drive through the rail. Read the plate edge before you set the exit path. Send the vehicle out along the road, through a gap in the rail. Dissolve it at the plate edge |
 | Fog reads as a checker lattice | A dither threshold over a large area makes a grid. Blend a slow cloud field into the plate. Draw most of the fog before the people, and only a light veil after. See `fog` in `examples/film_code/hyeong.py` |
 | A crowd walks through a person who stands still | A footprint guard checks solid objects only. Route walkers around each standing person, and read the crossing in a strip |
 | A Korean caption shows empty boxes | Use `malgun.ttf`. `studio_paths.py` has fallbacks for other machines |
@@ -657,6 +670,12 @@ Before you delete, confirm each item from the code. Read which plates and sprite
 | A small object does not read at the scale of the people | Draw it in code as an insert on the paper, as with the card in `examples/film_code/linha_direta.py` and the prints in `examples/film_code/foto_studio.py` |
 | A vehicle on a diagonal track looks skewed | Read the slope of the track on screen. The ground angle from the screen horizontal has a tangent of twice that slope. Bake the vehicle at the heading that matches. A slope of 0.46 gives about 43 degrees. A train that runs up and left then takes heading 225. See `examples/film_code/lori.py` |
 | Javanese lyrics sing with the wrong vowels | Lyria sings the written vowels. Write each word as it is sung, such as ono, podho and teko. Keep the lines short |
+| A flat puppet or prop must dance | Paint it as a flat cut-out on plain grey. Cut it out by colour distance from the background. Move, tilt, flip and scale it in code. It needs no rig. For a shadow play, draw its shadow from the same cut-out on the lit cloth. See `examples/film_code/punakawan.py` |
+| The painter puts a cut-out on black with a glow | A word such as shadow or lamp can pull the painting dark. Repaint with a finished sibling on grey as image 1, and ask for its exact background |
+| Lyria blocks a music prompt | Instrument slang can trip the filter. Words such as punchy, slap bass and drop failed together. Name the instruments in plain words, and change only the instrument line |
+| Small cut-outs read as specks on a close plate | Snacks on a tray filled only part of a wide close plate. Frame the plate in a 2x mid shot for the singing. Keep the wide view for the moments when the space matters, such as one snack alone. See `MID_TRAY` in `examples/film_code/jajan_pasar.py` |
+| A walker freezes while fading out | A fade that ends after the walk ends holds the last frame. End the fade at the arrival time, while the feet still move |
+| Lyria takes vanish after a paid run | `lyria.py` checks each take with ffprobe. A cleanup of `AppData\Local` deleted the FFmpeg folder from winget, so each check failed and the audio was thrown away. `lyria.py` now runs `ffprobe -version` first, and stops if it fails. A paid response that fails its check stays in `music/.pending/`. Reinstall with `winget install --id Gyan.FFmpeg --force`, and point PATH at the new `bin` folder |
 
 ## Work in parallel
 
