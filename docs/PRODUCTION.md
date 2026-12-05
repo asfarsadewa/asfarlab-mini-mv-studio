@@ -156,7 +156,7 @@ Use `tools/paint.py` with `--image`. Pass an approved plate as image 1, so that 
 
 Generate each plate at `--quality medium --size 1024x1024 --no-augment`. Save the prompt as `plates/<name>.prompt.txt`.
 
-Paint animals and other moving props as their own transparent sheet. Do not draw them in code. Each prompt must keep out people, fire, smoke, text and borders. Code adds them. Each prompt must also leave empty space where people will stand.
+Paint animals and other moving props as their own transparent sheet. Do not draw them in code. Paint each prop as `props/<name>-concept.png` on a flat light grey background. Then cut every prop of the film with `python tools/cut_props.py mvs/<id>/props`. Each prompt must keep out people, fire, smoke, text and borders. Code adds them. Each prompt must also leave empty space where people will stand.
 
 Then snap the plate.
 
@@ -302,7 +302,10 @@ Pass job names to bake only those jobs.
 - `Occlusion.blocks(y)` marks every object nearer than row y.
 - `contact_shadow` grounds the feet. Pass `occ`.
 - `Fire` and `small_flame` draw fire. Pass the occlusion mask to `Fire.draw`.
-- `Captions` draws the two-line subtitle bar.
+- `Captions` draws the subtitle bar. Pass `mid_font` to add the Simplified Chinese row from each line's `zh`.
+- `Sprite.speed` gives the pace of a travel clip in grid pixels per second. Walk a path at that pace with `along` and `path_length`.
+- `ease` gives a smooth fade from 0 to 1.
+- `text_mask` draws one short label, such as a year. Draw it in ink.
 
 Motion rules:
 
@@ -590,6 +593,7 @@ Before you delete, confirm each item from the code. Read which plates and sprite
 | A person behind a coarse polygon loses the legs | A traced polygon around a cart also covers the empty ground between its handles. Stand the person outside the polygon. If the person must stand in a gap, trace the gap |
 | A vehicle leaves through a fence | A cut-out vehicle slides along its facing. Occlusion hides it behind a rail, so it reads as a drive through the rail. Read the plate edge before you set the exit path. Send the vehicle out along the road, through a gap in the rail. Dissolve it at the plate edge |
 | A walker crosses a bench | A straight walk from a door to a seat can pass over the seat. A plate with no occluder does not stop it. Draw the path past the front of the prop with a waypoint. Read a strip of the walk. A close shot after the walk must still hold the new end spot |
+| A chair clip floats at a low desk | A desk clip from a chair film keeps the hips at chair height. At a low floor desk the person floats, or the desk hides the whole body. Generate a kneeling clip for floor work. Put the person in front of the desk, with the back to the camera. Read a still at the desk |
 | Fog reads as a checker lattice | A dither threshold over a large area makes a grid. Blend a slow cloud field into the plate. Draw most of the fog before the people, and only a light veil after. See `fog` in `examples/film_code/hyeong.py` |
 | A crowd walks through a person who stands still | A footprint guard checks solid objects only. Route walkers around each standing person, and read the crossing in a strip |
 | A Korean caption shows empty boxes | Use `malgun.ttf`. `studio_paths.py` has fallbacks for other machines |
@@ -677,6 +681,10 @@ Before you delete, confirm each item from the code. Read which plates and sprite
 | Small cut-outs read as specks on a close plate | Snacks on a tray filled only part of a wide close plate. Frame the plate in a 2x mid shot for the singing. Keep the wide view for the moments when the space matters, such as one snack alone. See `MID_TRAY` in `examples/film_code/jajan_pasar.py` |
 | A walker freezes while fading out | A fade that ends after the walk ends holds the last frame. End the fade at the arrival time, while the feet still move |
 | Lyria takes vanish after a paid run | `lyria.py` checks each take with ffprobe. A cleanup of `AppData\Local` deleted the FFmpeg folder from winget, so each check failed and the audio was thrown away. `lyria.py` now runs `ffprobe -version` first, and stops if it fails. A paid response that fails its check stays in `music/.pending/`. Reinstall with `winget install --id Gyan.FFmpeg --force`, and point PATH at the new `bin` folder |
+| A vehicle drives off the plate onto the paper | Add the paper mask of the plate to the occlusion block of the vehicle. Dissolve it before its nose reaches the rim. See `kerb` in `examples/film_code/ojakgyo.py` |
+| A walker freezes while fading out at the end of a path | A frame index tied to path progress stops at the end. Run the frame from the clock, so the legs keep moving through the fade |
+| A person with a phase offset freezes at the start of a scene | `Sprite.index` holds frame 0 while the time is negative. Wrap the time by the clip length, or keep a late walker on its idle clip until its start |
+| A Blender bake writes no frames, but prints success | Blender reads a relative output path from the blend folder. Pass absolute paths to the bake scripts |
 
 ## Work in parallel
 

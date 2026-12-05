@@ -62,6 +62,11 @@ class Sprite:
     def path(self, i):
         return self.meta["frames"][i]["path"]
 
+    def speed(self):
+        """Grid pixels per second of a travel clip, from its root path. Use it to walk a path at the pace of the legs."""
+        p0, p1 = self.path(0), self.path(self.n - 1)
+        return float(np.hypot(p1[0] - p0[0], p1[1] - p0[1])) / ((self.n - 1) / self.fps)
+
     def draw(self, f, i, x, y, occ=None, lift=0, grade=None, rim=None, reveal=1.0, bayer=None, light=None):
         """Draw frame i with its anchor at x, y. Feet at row y decide which occluders hide this sprite."""
         spot = (round(x / 4), round(y / 4))
@@ -114,6 +119,37 @@ def contact_shadow(f, x, y, rx, ry, opacity, bayer, ground, offset=2, occ=None, 
         # A nearer object hides the shadow as well as the person.
         mask &= ~occ.blocks(y, lift)[y0:y1, x0:x1]
     f[y0:y1, x0:x1][mask] = (f[y0:y1, x0:x1][mask] * 0.5).astype(np.uint8)
+
+
+def ease(u):
+    """Smoothstep from 0 to 1, clamped."""
+    u = float(np.clip(u, 0, 1))
+    return u * u * (3 - 2 * u)
+
+
+def path_length(path):
+    return float(sum(np.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(path, path[1:])))
+
+
+def along(path, u):
+    """The point at fraction u of the length of a polyline of (x, y) points."""
+    d = float(np.clip(u, 0, 1)) * path_length(path)
+    for a, b in zip(path, path[1:]):
+        n = float(np.hypot(b[0] - a[0], b[1] - a[1]))
+        if d <= n:
+            k = d / n if n else 0
+            return a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k
+        d -= n
+    return path[-1]
+
+
+def text_mask(text, size, x, y, font_size=16):
+    """One line of text as a mask, such as a year label. The film draws it in ink and fades it."""
+    m = Image.new("L", (size, size), 0)
+    d = ImageDraw.Draw(m)
+    d.fontmode = "1"
+    d.text((x, y), text, font=glyph_font(text, font_size), fill=255)
+    return np.asarray(m) > 0
 
 
 def disc(f, cx, cy, r, opacity, colour, bayer):
@@ -219,10 +255,12 @@ def end_card(size, paper, year):
 
 
 class Captions:
-    """Two-line lyric bars: the sung language on top, the translation below. Text renders with no anti-aliasing."""
+    """Lyric bars: the sung language on top, the translation below. Text renders with no anti-aliasing.
+    Pass mid_font to add a Simplified Chinese row from each line's "zh" between the two."""
 
-    def __init__(self, lines, paper, top_font=(font_path("msgothic.ttc"), 16), low_font=(font_path("msgothic.ttc"), 12)):
+    def __init__(self, lines, paper, top_font=(font_path("msgothic.ttc"), 16), low_font=(font_path("msgothic.ttc"), 12), mid_font=None):
         ja, low = ImageFont.truetype(*top_font), ImageFont.truetype(*low_font)
+        mid = ImageFont.truetype(*mid_font) if mid_font else None
         ink, text = tuple(INK), tuple(int(v) for v in paper)
 
         def shape(font, ch):
@@ -230,23 +268,29 @@ class Captions:
             return mask.size, bytes(mask)
 
         # A font that lacks a glyph draws an empty box. Stop before that reaches a film.
-        for font, key in ((ja, "ja"), (low, "id")):
-            missing = shape(font, "\U000F0000")
-            bad = sorted({c for line in lines for c in line[key] if c != " " and shape(font, c) == missing})
+        checks = [(ja, "ja"), (low, "id")] + ([(mid, "zh")] if mid else [])
+        for font, key in checks:
+            missing = shape(font, "󰀀")
+            bad = sorted({c for line in lines for c in line.get(key, "") if c != " " and shape(font, c) == missing})
             if bad:
                 raise SystemExit(f"The caption font has no glyph for: {''.join(bad)}. Pass a font with these characters.")
         self.bars = []
         for line in lines:
-            w = max(int(ja.getlength(line["ja"])), int(low.getlength(line["id"]))) + 14
+            rows = [(line["ja"], ja, text)]
+            if mid and line.get("zh"):
+                rows.append((line["zh"], mid, (239, 219, 174)))
+            if line["id"]:
+                rows.append((line["id"], low, (214, 208, 196)))
+            w = max(int(font.getlength(s)) for s, font, _ in rows) + 14
             if w > 360:
                 raise SystemExit(f"This caption is too wide for the frame: {line['id']}")
             # A song in Bahasa Indonesia needs no second line. An empty "id" gives a one-line bar.
-            im = Image.new("RGB", (w, 36 if line["id"] else 21), ink)
+            steps = [3] + [21 if len(rows) == 2 else 20, 38][:len(rows) - 1]
+            im = Image.new("RGB", (w, {1: 21, 2: 36, 3: 54}[len(rows)]), ink)
             d = ImageDraw.Draw(im)
             d.fontmode = "1"
-            d.text(((w - ja.getlength(line["ja"])) // 2, 3), line["ja"], font=ja, fill=text)
-            if line["id"]:
-                d.text(((w - low.getlength(line["id"])) // 2, 21), line["id"], font=low, fill=(214, 208, 196))
+            for (s, font, colour), y in zip(rows, steps):
+                d.text(((w - font.getlength(s)) // 2, y), s, font=font, fill=colour)
             self.bars.append((line["from"], line["to"], np.asarray(im)))
 
     def draw(self, f, T, bottom=6):
