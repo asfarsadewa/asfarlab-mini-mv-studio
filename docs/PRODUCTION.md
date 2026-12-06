@@ -709,6 +709,9 @@ Before you delete, confirm each item from the code. Read which plates and sprite
 | A travel clip walks the wrong way | Some clips move backwards in their own frame. The carry clip walks left at azimuth 290. Bake one test, then read its direction in a strip. Flip the azimuth if it is wrong |
 | A walker stands at the door before the walk | Strict mode reports a frozen person. The walk draws frame 0 before its start time. Draw nothing before the start time |
 | Two people in a hug do not touch | Two separate sprites cannot hold each other. Seat the two people side by side |
+| A seated person vanishes behind a painted chair back | The occlusion takes the feet line as the depth. A sitter's feet are in front of the chair. The body is above the seat. Pass `lift` with the seat height in pixels to `Sprite.draw`. Trim the chair-back polygon to the back itself. See `person` in `examples/film_code/ringin.py` |
+| A dancer who waits for the next beat freezes | A start on the next beat gives negative time, so the dancer holds frame 0. Start each dancer from the last beat before the scene. Use a phase offset in seconds for each dancer. See `beat_at` in `examples/film_code/ringin.py` |
+| The title is hard to read over a canopy | Dark leaves sit behind dark ink. Draw a paper halo first. Dilate the title mask by 1 pixel. Then draw the ink |
 
 ## Work in parallel
 
