@@ -705,6 +705,10 @@ Before you delete, confirm each item from the code. Read which plates and sprite
 | A person on a rim walkway seems to stand inside a pit | A near railing hides the legs, so the body reads against the far inner wall. Stage people on the far walkway, facing the camera, or on the ground outside |
 | A seated player vanishes behind a gamelan instrument | A bonang or gender stands taller than a seated player, so occlusion hides the whole body. Seat the players in front of the instruments. Bake them from behind, at azimuth 210. See `PLAYERS` in `examples/film_code/megatruh.py` |
 | A person who has died trips strict mode | A still body holds one frame, and `render.py` reports a frozen person. Draw the body once into a copy of the plate at that moment. Then draw the copy as the room. See `still` in `examples/film_code/megatruh.py` |
+| A person leaves the sprite in the middle of a room | The clip has root travel. It was baked in place, so the feet move out of the canvas. Read `left` and `right` in the sprite meta over the frames. If the feet drift, bake the clip with `travel` |
+| A travel clip walks the wrong way | Some clips move backwards in their own frame. The carry clip walks left at azimuth 290. Bake one test, then read its direction in a strip. Flip the azimuth if it is wrong |
+| A walker stands at the door before the walk | Strict mode reports a frozen person. The walk draws frame 0 before its start time. Draw nothing before the start time |
+| Two people in a hug do not touch | Two separate sprites cannot hold each other. Seat the two people side by side |
 
 ## Work in parallel
 
