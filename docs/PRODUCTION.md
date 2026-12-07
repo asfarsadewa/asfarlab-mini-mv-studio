@@ -712,6 +712,10 @@ Before you delete, confirm each item from the code. Read which plates and sprite
 | A seated person vanishes behind a painted chair back | The occlusion takes the feet line as the depth. A sitter's feet are in front of the chair. The body is above the seat. Pass `lift` with the seat height in pixels to `Sprite.draw`. Trim the chair-back polygon to the back itself. See `person` in `examples/film_code/ringin.py` |
 | A dancer who waits for the next beat freezes | A start on the next beat gives negative time, so the dancer holds frame 0. Start each dancer from the last beat before the scene. Use a phase offset in seconds for each dancer. See `beat_at` in `examples/film_code/ringin.py` |
 | The title is hard to read over a canopy | Dark leaves sit behind dark ink. Draw a paper halo first. Dilate the title mask by 1 pixel. Then draw the ink |
+| An indoor plate comes back with a ceiling | The ceiling hides the room from the 30 degree view. Ask for a doll house with no ceiling |
+| A small light colour is gone from the snapped plate | Snapping to 48 colours can drop a small green or red light. Trace the light as a shape in `film.py`. Do not search the plate for its colour |
+| A coloured lamp turns people neon | A strong light multiplier saturates the sprites. Keep each channel of the `light` warmth near 0.4 to 0.6 in a dark grade |
+| A stage-one render fails on a sprite of another scene | `film.py` loads every sprite at start. Load each sprite on first use. See `Lazy` in `examples/film_code/gogaeknim.py` |
 
 ## Work in parallel
 
