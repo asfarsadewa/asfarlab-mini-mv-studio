@@ -719,6 +719,8 @@ Before you delete, confirm each item from the code. Read which plates and sprite
 | A floating object in a flood shows dry ground at its ends | A traced outline holds ground at its corners. Keep only the pixels that differ from the common ground colours. Keep a pale end grain by position. See `log` in `examples/film_code/rawa_pening.py` |
 | A drowned plate takes over the village too suddenly | If the flood plate edits the dry plate, use it as the deep water of the flood map. The village drowns where the water reaches. See `flood` in `examples/film_code/rawa_pening.py` |
 | A walker starts inside a painted cart | A strip at the end of a walk misses the start. Read a 4 times strip of the first second of each walk path. If the path crosses scenery, hold the person in place. See `YUAN_B` in `examples/film_code/maja_pait.py` |
+| A take without the fidelity lines drops the bridge | Take A of Kinyo skipped all three bridge lines. It also sang the first chorus line in place of the changed final chorus line. Read the transcript against each section before the ear check. Report each lost line to the owner |
+| A desk worker has no catalog clip | The `sew` clip holds the arms out wide. Generate a seated typing clip and a head-down rest clip. Bake them at azimuth 225, so the back of the person faces the camera at the desk. See `k_type` and `k_rest` in `mvs/kinyo/kenji` |
 | A cleanup edit changes the approved film | Removing an unused sprite can shift a phase. Render the window before and after the edit. Compare the frames with `ffmpeg -f framemd5`. Every frame must match |
 
 ## Work in parallel
