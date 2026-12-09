@@ -721,6 +721,8 @@ Before you delete, confirm each item from the code. Read which plates and sprite
 | A walker starts inside a painted cart | A strip at the end of a walk misses the start. Read a 4 times strip of the first second of each walk path. If the path crosses scenery, hold the person in place. See `YUAN_B` in `examples/film_code/maja_pait.py` |
 | A take without the fidelity lines drops the bridge | Take A of Kinyo skipped all three bridge lines. It also sang the first chorus line in place of the changed final chorus line. Read the transcript against each section before the ear check. Report each lost line to the owner |
 | A desk worker has no catalog clip | The `sew` clip holds the arms out wide. Generate a seated typing clip and a head-down rest clip. Bake them at azimuth 225, so the back of the person faces the camera at the desk. See `k_type` and `k_rest` in `mvs/kinyo/kenji` |
+| The title crosses a tall prop | The place line of Awu ran across the relief slab and the volcano. Keep the place line short. Pass `y=6` to `title_mask`. Paint a one-pixel paper edge around the letters before the ink. See `halo` in `examples/film_code/awu.py` |
+| A plate greyed in code still reads green | A mix of 65 percent grey left the Awu candi green under the ash. Use about 88 percent grey. Lift the grey a little. Read the scene at full frame |
 | A cleanup edit changes the approved film | Removing an unused sprite can shift a phase. Render the window before and after the edit. Compare the frames with `ffmpeg -f framemd5`. Every frame must match |
 
 ## Work in parallel
