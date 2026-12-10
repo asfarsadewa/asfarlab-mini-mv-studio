@@ -724,6 +724,11 @@ Before you delete, confirm each item from the code. Read which plates and sprite
 | The title crosses a tall prop | The place line of Awu ran across the relief slab and the volcano. Keep the place line short. Pass `y=6` to `title_mask`. Paint a one-pixel paper edge around the letters before the ink. See `halo` in `examples/film_code/awu.py` |
 | A plate greyed in code still reads green | A mix of 65 percent grey left the Awu candi green under the ash. Use about 88 percent grey. Lift the grey a little. Read the scene at full frame |
 | A cleanup edit changes the approved film | Removing an unused sprite can shift a phase. Render the window before and after the edit. Compare the frames with `ffmpeg -f framemd5`. Every frame must match |
+| A plate comes back with painted people | Sunburst can paint workers into a busy yard. Open the KEEP block with a line that bans people, figures and silhouettes. Then say that every yard, field and room is empty. Read each plate for people before you snap it |
+| A carry walk moves backward on the plate | The library `carry` clip walks along +Y in the rig, so azimuth 135 moved the person down and right. Read the first and last `path` of each travel sprite after the bake. If the sign is wrong, bake the opposite azimuth, such as 315 for up and left |
+| White steam does not show on the paper | A white puff over the sky is the colour of the paper. Draw each puff as a grey body with a smaller white core. See `whistle` in `examples/film_code/pabrik_gulo.py` |
+| A dusk grade hides a small person in the ground | A sprite under the dark plate grade sinks into the dusk ground at 24 pixels tall. Give the people a lighter grade than the plate. Read the person at full frame |
+| A bake started with `&` stops with no output | A background job that a shell command starts with `&` ends when the shell closes. Start each bake with the background option of the tool |
 
 ## Work in parallel
 
