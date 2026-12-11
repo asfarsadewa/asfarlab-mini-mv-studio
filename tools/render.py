@@ -1,7 +1,7 @@
 # Renders one film: steps the picture frame by frame, masters the audio, and writes a square mp4.
 # The film module lives at mvs/<id>/film.py. It exposes make(ctx), which returns draw(i, t, T) -> HxWx3 uint8.
 # Usage: python tools/render.py mvs/<id> [--scale 3] [--stills 0.5,5.1,9] [--out output/name.mp4] [--strict]
-# Analog mode: if brief.json has an "analog" block, tools/analog.py treats every frame at the delivery size.
+# Analog mode: if brief.json has an "analog" block, tools/analog.py treats every frame at the delivery size. "eras" changes the treatment by song time.
 # Radio mode: if brief.json has a "radio" block, tools/radio.py turns the take into an old radio sound before mastering.
 # Prologue: if brief.json has a "prologue" block, tools/prologue.py types the story background before the song.
 # A full render plays it. A test render plays it with --prologue on. --stills then counts from the start of the prologue.
@@ -99,7 +99,26 @@ side = grid * a.scale
 analog_cfg = brief.get("analog")
 if a.analog:
     analog_cfg = None if a.analog == "off" else {**(analog_cfg or {}), **json.loads(a.analog)}
-analog = Analog(analog_cfg, side, fps) if analog_cfg else None
+# "eras" in the analog block changes the look at given song times. Each era lists its own switches over the base switches.
+# An era with no switch on renders clean, at the delivery size.
+SWITCHES = ("tape", "crt", "scanlines", "bw")
+eras = []
+if analog_cfg:
+    base = {k: v for k, v in analog_cfg.items() if k != "eras"}
+    for era in analog_cfg.get("eras") or [{"from": 0}]:
+        cfg = {**base, **{k: v for k, v in era.items() if k != "from"}}
+        eras.append((float(era.get("from", 0)), Analog(cfg, side, fps) if any(cfg.get(k) for k in SWITCHES) else None))
+    eras.sort(key=lambda e: e[0])
+analog = bool(eras)
+
+
+def analog_at(song_t):
+    """Returns the treatment of the era that holds this song time, or None for a clean era."""
+    pick = eras[0][1]
+    for start_t, treat in eras:
+        if song_t >= start_t:
+            pick = treat
+    return pick
 # With analog mode the pipe carries finished frames at the delivery size. Tape noise needs a little more compression.
 in_side = side if analog else grid
 ff = subprocess.Popen(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
@@ -127,7 +146,10 @@ for i in range(total):
         frame = np.where((bayer < reveal)[..., None], credit, last_song_frame).astype(np.uint8)
     assert frame.shape == (grid, grid, 3) and frame.dtype == np.uint8
     if analog:
-        frame = analog(np.ascontiguousarray(frame.repeat(a.scale, axis=0).repeat(a.scale, axis=1)), i)
+        treat = analog_at(start + min(max(s, 0), song_frames) / fps)
+        frame = np.ascontiguousarray(frame.repeat(a.scale, axis=0).repeat(a.scale, axis=1))
+        if treat:
+            frame = treat(frame, i)
     ff.stdin.write(frame.tobytes())
     if i in stills:
         big = frame if analog else np.asarray(Image.fromarray(frame).resize((side, side), Image.NEAREST))

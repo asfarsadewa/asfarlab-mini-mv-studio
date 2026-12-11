@@ -354,6 +354,14 @@ Turn it on in `brief.json`. Each switch works alone.
 
 The owner chooses the switches for each film. Without the block, the film renders clean.
 
+To change the look during the film, add `eras`. Each era starts at a song time and overrides the base switches. An era with every switch off renders clean.
+
+```json
+"analog": {"tape": true, "crt": true, "scanlines": true, "eras": [{"from": 0}, {"from": 56.0, "crt": false}, {"from": 74.6, "tape": false, "crt": false, "scanlines": false}]}
+```
+
+Put each era start on a scene cut. A change inside a scene looks like a fault.
+
 To try a look without a change to the brief, pass `--analog` to `render.py`. For example, `--analog '{"crt": true}'` adds the tube. `--analog off` turns the mode off.
 
 Tape noise makes the file larger, so analog mode encodes at CRF 18. Read the strips with the mode on. The tube edge can come close to the subtitle bar.
@@ -734,6 +742,12 @@ Before you delete, confirm each item from the code. Read which plates and sprite
 | A prop occluder hides the person who works the prop | The projector shape covered the whole deck. The operator did not show. Trace only the machine. Read the operator at full frame |
 | A dark jacket disappears against a dark machine | A person in dark clothes beside a dark box does not show at 25 pixels tall. Put a dark-clothed person against a light ground |
 | A clip that starts on the next beat freezes | If the scene switches at `t` and the clip starts at `beat(t)`, the clip clock is negative until the beat. Switch the clip at `beat(t)` |
+| A new model bakes with a cloak and a scarf | `hero.py` shows its own cloak, scarves and outfit parts if a job does not turn them off. The prince baked in a navy cloak and a red scarf. Set `cloth`, `outfit`, `cloak` and `scarf` to false in each job of a model without those parts. Read the first frame of each sprite before a render |
+| A follower bake stops with "Please select a file" | The job names a clip that is not in `motions/`. The rig step needs `motions/idle.glb` too. List each job clip in the setup script of the cast |
+| A horse model along X bakes at the wrong size | The old cart baker turned the mesh, then read the stale object bounding box. Use `tools/bake_horse.py`. It measures the turned vertices. Read `SIZE` in the log. The long axis must equal the length you set |
+| A kneeling person stands up again | The `sad_2` clip starts standing. A kneel followed by `sad_2` stands the person up. Rock the person inside the kneeling end of the kneel clip. See `tail` in `examples/film_code/riyoyo_magelang.py` |
+| A led horse hides the person who leads it | A horse behind the walker is nearer the camera on a path that goes up the screen. Put the horse on the far side of the walker |
+| Walkers move along the back edge of a painted road | A painted road bends toward the camera. A straight line from end to end leaves the road. Add a downward offset that shrinks to zero at the far end. Strip the walk at each end |
 
 ## Work in parallel
 
