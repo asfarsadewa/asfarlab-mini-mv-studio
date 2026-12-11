@@ -729,6 +729,11 @@ Before you delete, confirm each item from the code. Read which plates and sprite
 | White steam does not show on the paper | A white puff over the sky is the colour of the paper. Draw each puff as a grey body with a smaller white core. See `whistle` in `examples/film_code/pabrik_gulo.py` |
 | A dusk grade hides a small person in the ground | A sprite under the dark plate grade sinks into the dusk ground at 24 pixels tall. Give the people a lighter grade than the plate. Read the person at full frame |
 | A bake started with `&` stops with no output | A background job that a shell command starts with `&` ends when the shell closes. Start each bake with the background option of the tool |
+| The plate paper is not the brief paper | The plates carry the paper colour (251, 249, 245). A mask that compares a plate with the brief paper takes the whole background. Compare each plate with its own corner pixel |
+| A mask on woven cloth leaves holes | The cloth texture breaks a brightness mask into dots. Close the mask by one pixel. Light the cloth by scaling the plate pixels. Do not paint one flat colour |
+| A prop occluder hides the person who works the prop | The projector shape covered the whole deck. The operator did not show. Trace only the machine. Read the operator at full frame |
+| A dark jacket disappears against a dark machine | A person in dark clothes beside a dark box does not show at 25 pixels tall. Put a dark-clothed person against a light ground |
+| A clip that starts on the next beat freezes | If the scene switches at `t` and the clip starts at `beat(t)`, the clip clock is negative until the beat. Switch the clip at `beat(t)` |
 
 ## Work in parallel
 
