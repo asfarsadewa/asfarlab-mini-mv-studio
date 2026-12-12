@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ear check · Mini MV Studio</title>
+<style>
+* { box-sizing:border-box }
+:root { --paper:#fbf9f5; --ink:#18161c; --soft:#686158; --line:#ddd8cd; --panel:#f2eee6; --accent:#993d26 }
+body { background:var(--paper); color:var(--ink); font:14px/1.5 "Cascadia Mono",Consolas,monospace; margin:0 }
+header, .bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center }
+header { border-bottom:1px solid; padding:12px 4vw; justify-content:space-between; font-weight:bold }
+main { max-width:1080px; padding:0 4vw 40px; margin:auto }
+h1 { font:normal clamp(30px,5vw,48px)/1.1 Georgia,serif; margin:32px 0 10px }
+h2 { margin:0; font-size:16px; overflow-wrap:anywhere }
+p { color:var(--soft); margin:8px 0 18px; max-width:78ch }
+button { color:inherit; background:transparent; border:1px solid var(--ink); font:inherit; cursor:pointer; padding:6px 10px }
+button:hover { background:var(--panel) }
+button[aria-pressed=true], button.play { background:var(--ink); color:var(--paper) }
+button.play:hover { background:var(--accent) }
+button:focus-visible, summary:focus-visible { outline:2px solid var(--accent); outline-offset:2px }
+#recordings { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr)); gap:16px; margin-top:20px; align-items:start }
+article { min-width:0; border-top:2px solid var(--ink); padding-top:12px }
+article:only-child { max-width:640px }
+article .bar { justify-content:space-between }
+article p { font-size:12px; margin:8px 0 }
+audio { display:block; width:100%; margin:12px 0 }
+details { border-top:1px solid var(--line); margin-top:14px; padding-top:10px }
+summary { cursor:pointer; font-weight:bold }
+.marker { border:0; width:100%; display:grid; grid-template-columns:64px 1fr; text-align:left; gap:12px; padding:8px 2px; border-bottom:1px solid var(--line); overflow-wrap:anywhere }
+time, small { color:var(--soft); display:block }
+.warn, .check small { color:var(--accent) }
+#status { margin-top:16px; font-size:13px }
+</style>
+</head>
+<body>
+<header><span>Mini MV Studio &nbsp; / &nbsp; Ear check</span><button id="reveal" hidden>Show take names</button></header>
+<main>
+<h1 id="title">Ear check</h1>
+<p id="help">The recordings are loading.</p>
+<div class="bar" id="parts" hidden></div>
+<div id="recordings"></div>
+<p id="status" role="status"></p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const film = new URLSearchParams(location.search).get('film');
+const base = '/mvs/' + encodeURIComponent(film) + '/';
+const fmt = s => {
+  const centis = Math.round(s * 100);
+  return Math.floor(centis / 6000) + ':' + (centis % 6000 / 100).toFixed(2).padStart(5,'0');
+};
+const cards = [];
+let part = 'start', revealed = false;
+function el(tag, text, parent, css) {
+  const n = document.createElement(tag);
+  n.textContent = text;
+  if (css) n.className = css;
+  parent.append(n);
+  return n;
+}
+function startAt(a, t) {
+  for (const c of cards) c.audio.pause();
+  a.currentTime = Math.max(0, t);
+  a.play().catch(e => { if (e.name !== 'AbortError') $('status').textContent = e.message; });
+}
+function refresh() {
+  for (const button of $('parts').children) button.setAttribute('aria-pressed', button.dataset.part === part);
+  for (const [i, c] of cards.entries()) {
+    c.name.textContent = 'Recording ' + (i + 1) + (revealed ? ' · ' + c.take.take : '');
+    c.audio.setAttribute('aria-label', c.name.textContent);
+    c.play.disabled = !Number.isFinite(c.points[part]);
+    c.play.textContent = c.play.disabled ? 'Unconfirmed' : 'Play from cue';
+  }
+  $('reveal').textContent = revealed ? 'Hide take names' : 'Show take names';
+}
+function marker(list, time, text, note, audio, lead=2) {
+  const b = el('button', '', list, 'marker');
+  el('time', Number.isFinite(time) ? fmt(time) : 'Check', b);
+  const label = el('span', text, b);
+  if (note) el('small', note, label);
+  if (Number.isFinite(time)) b.onclick = () => startAt(audio, time - lead);
+  else b.disabled = true;
+  return b;
+}
+async function card(take) {
+  const article = el('article', '', $('recordings'));
+  const bar = el('div', '', article, 'bar');
+  const name = el('h2', '', bar);
+  const play = el('button', 'Play from cue', bar, 'play');
+  play.disabled = true;
+  const audio = el('audio', '', article);
+  audio.controls = true;
+  audio.onplay = () => cards.forEach(c => { if (c.audio !== audio) c.audio.pause(); });
+  const choruses = take.sections.filter(s => s.chorus);
+  const points = {start:0, hook:choruses[0]?.word, last:choruses.at(-1)?.word, end:Math.max(0,take.duration-25)};
+  cards.push({audio, name, take, points, play});
+  play.onclick = () => startAt(audio, points[part] - (['hook','last'].includes(part) ? 5 : 0));
+  const tempo = take.tempo ? take.tempo + ' BPM' : 'No tempo estimate';
+  el('p', fmt(take.duration) + ' · ' + tempo, article);
+  for (const w of take.warnings) el('p', w, article, 'warn');
+  if (take.sections.length) {
+    const sections = el('details', '', article);
+    el('summary', 'Song sections', sections);
+    for (const s of take.sections) marker(sections, s.word, s.name,
+      s.beat == null ? '' : 'Nearest beat ' + fmt(s.beat), audio);
+    if (take.rise != null) marker(sections, take.rise, 'Strongest rise in volume', '', audio);
+  }
+  if (take.lines.length) {
+    const lines = el('details', '', article);
+    el('summary', 'Lyrics · ' + take.lines.filter(l => l.check).length + ' to hear again', lines);
+    el('p','Compare the written lyric with the transcript below it. A difference can be a transcription error.',lines);
+    let last = 0;
+    for (const row of take.lines) {
+      const b = marker(lines, row.word, row.extra ? 'Words after the last match' : row.text,
+        row.check ? (row.heard || 'No clear match. Play from the previous line.') : '', audio,.5);
+      if (row.check) b.classList.add('check');
+      if (row.word == null) {
+        const previous = last;
+        b.disabled = false;
+        b.onclick = () => startAt(audio, previous - .5);
+      } else last = row.word;
+    }
+  }
+  // The local server has no byte ranges. A blob keeps all cue buttons seekable.
+  const response = await fetch(base + 'music/' + encodeURIComponent(take.take) + '.mp3');
+  if (!response.ok) throw Error('A recording is missing. Run music_map.py again.');
+  const blob = await response.blob();
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()));
+  const hex = Array.from(digest, b => b.toString(16).padStart(2,'0')).join('');
+  if (hex !== take.sha256) throw Error('A recording has changed. Run music_map.py again.');
+  audio.src = URL.createObjectURL(blob);
+}
+async function load() {
+  if (!film) throw Error('Add ?film=<id> to this address.');
+  const response = await fetch(base + 'build/music_map.json');
+  if (!response.ok) throw Error('Run python tools/music_map.py mvs/' + film + ' first.');
+  const data = await response.json();
+  const brief = await (await fetch(base + 'brief.json')).json();
+  if ((brief.lyrics || '') !== data.lyrics) throw Error('The lyrics have changed. Run music_map.py again.');
+  $('title').textContent = data.title;
+  document.title = data.title + ' · Ear check';
+  await Promise.all(data.takes.map(card));
+  for (const [key, label] of Object.entries({start:'Start',hook:'First chorus',last:'Last chorus',end:'Last 25 seconds'})) {
+    if (!cards.some(c => Number.isFinite(c.points[key]))) continue;
+    const b = el('button',label,$('parts'));
+    b.dataset.part = key;
+    b.onclick = () => { part=key; refresh(); };
+  }
+  $('help').textContent = 'Choose a cue. Play each recording from that cue. Chorus cues include a five-second lead-in.';
+  $('reveal').hidden = $('parts').hidden = false;
+  $('reveal').onclick = () => { revealed=!revealed; refresh(); };
+  $('status').textContent = 'A new blind pass can change the order. Show the take names before you send your choice.';
+  refresh();
+}
+load().catch(e => { $('recordings').replaceChildren(); $('help').textContent=e.message; });
+</script>
+</body>
+</html>

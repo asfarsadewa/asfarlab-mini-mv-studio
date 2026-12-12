@@ -28,6 +28,8 @@ Tell the owner the cost before you spend on a paid service.
 
 - Check the machine: `python tools/doctor.py`
 - Render: `python tools/render.py mvs/<id> --full`
+- Compare takes before the ear check with `python tools/music_map.py mvs/<id> --blind`.
+- After a full render, run `python tools/screen.py mvs/<id>`. Check the staging, full mix and phone view.
 - Stop a scripted render on frozen people: add `--strict`
 - Review canvas: `python tools/review_server.py 5350`
 - Owner notes: `mvs/<id>/review/notes.json`
@@ -39,7 +41,7 @@ Tell the owner the cost before you spend on a paid service.
 - Keep paid assets in the film folder until approval. A tool must skip an asset that exists.
 - After approval, clean up the film. See the cleanup rule in `docs/PRODUCTION.md`.
 - Read frame strips at each place where a person meets scenery, before you report a film.
-- Say what you could not verify. You cannot hear the song.
+- Use audio input when available. Report what you heard, what you saw and what you could not verify.
 - All UI text, captions, credits and docs follow `docs/COPY.md`. Lyrics and their translations are exempt. Scan before a commit.
 - Never print or commit an API key. Never commit `.env`.
 - Add each new trap to `docs/PRODUCTION.md`.

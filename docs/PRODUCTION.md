@@ -60,6 +60,8 @@ Set `BLENDER` and `FONT_DIR` on a machine with other paths. `tools/studio_paths.
 | `music/` | Takes, receipts, analysis, word timings |
 | `occlusion/` | Label maps and previews, built by the tool |
 | `review/notes.json` | Notes from the owner, written by the canvas |
+| `build/music_map.json` | Shuffled take order, lyric matches and times for the ear check |
+| `build/screening.json`, `build/staging.mp4` | Review cues and a silent pass at the grid size |
 
 Each film delivers into its own folder.
 
@@ -76,7 +78,7 @@ Put these fields in `brief.json`: `id`, `title`, `grid`, `fps`, `paper`, `year`,
 
 ### Lyric review gate
 
-The owner checks the lyrics before Lyria composes the song. A generated song keeps every word of the prompt. A wrong word costs a full take.
+The owner checks the lyrics before Lyria composes the song. A wrong word can cost a full take.
 
 The gate applies when the owner can review the sung language. For any other language, go straight to the ear check.
 
@@ -128,22 +130,48 @@ python tools/analyse.py mvs/<id>/music/take_a.mp3
 python tools/transcribe.py mvs/<id>/music/take_a.mp3
 ```
 
-- Reject a take if the transcript does not match the lyrics.
+- Check transcript differences against the recording. A transcript can mishear a word.
 - Do not trust `rise_at` alone. It can mark the end of an intro.
-- Set `hit` at the beat that lands on the first sung syllable of the chorus. Check the beat, the onset and the word time.
+- Check the beat, the onset and the first sung syllable of each chorus.
+- Set `hit` to the beat of the first chorus by default. Document a later choice in the scene description.
 - Time each line from the word timings.
 - Write the Indonesian as a lyric of its own. It must carry the image and the feeling of the sung line. Prefer poetic wording to a literal translation.
 - Give the Indonesian the same care as the sung line, and keep it legible in the bar.
 - Use the words that the singer sings. If the transcript differs from the lyrics, tell the owner.
 - Set scene edges on beats.
 
+### Listen before the ear check
+
+Use the correct language for transcription. For example, add `--lang jav` for Javanese. Repeat Step 3 for each take.
+
+```bash
+python tools/music_map.py mvs/<id> --blind
+```
+
+The tool reads the local recordings in the brief. It makes no paid requests.
+It aligns the ordered lyrics with timed words. It keeps the closest beat separate from the sung onset.
+It leaves a weak match blank. Missing timings still permit playback.
+The tool never changes the brief, lyrics, recording or approval.
+
+1. Listen to the numbered `build/listen-<number>.mp4` files before reading the take names. The picture is black by design.
+2. If the reader limits audio length, use consecutive windows. Check that the last sample reaches the end.
+3. Note the groove, vocal, first hook, bridge and ending. Name one useful moment for the film with its time.
+4. Compare each section with the approved lyric. Check lost lines, repeated sections, changed words and the final line.
+5. Open `http://127.0.0.1:5350/tools/review/listen.html?film=<id>` with the server from Step 11.
+6. Replay uncertain lines by ear. Select **Show take names** to identify each recording.
+
+Omit `--blind` for a text report without video copies. Each blind pass shuffles the recordings.
+Repeat the blind pass after a change to the recordings or lyrics.
+Use the same build for the agent and the owner. Use take names for the final choice.
+If you cannot receive audio, say so. Report transcript evidence separately from anything you heard.
+
 ### Ear review gate
 
-You cannot hear the song. The owner must judge the vocals and the style.
+The owner judges the vocals and the style. Your listening notes are advice.
 
 Stop here. Do not spend on plates, characters or motion until the owner chooses a take.
 
-1. Send the owner each take that passes the checks above.
+1. Send the ear check page to the owner. State any problems with each take.
 2. Report the length, the tempo and the lyric differences for each take.
 3. Wait for the owner to choose a take, or to ask for new takes.
 4. Set `take` in `brief.json` to the chosen take.
@@ -390,7 +418,7 @@ The output is mono, because a real AM or shortwave station is mono. The pass is 
 
 To try a sound without a change to the brief, pass `--radio` to `render.py`. For example, `--radio '{"mode": "sw"}'`. `--radio off` turns the mode off.
 
-You cannot hear the result. Send the owner a short sample before the full render.
+Check the treated sound if you can hear it. Send the owner a short sample before the full render.
 
 ### Prologue
 
@@ -418,6 +446,31 @@ Turn it on in `brief.json`.
 - Keep the text to about 250 characters. That runs about 20 seconds.
 
 ## Step 10: Check the frames yourself
+
+After the full render, run the screening pass. Repeat it when the film changes.
+
+```bash
+python tools/screen.py mvs/<id>
+```
+
+The pass uses the song window and the original frame rate. It leaves the master intact.
+It writes a silent staging clip and a report under `build/`. Use the review canvas from Step 11.
+
+1. **Staging only** — Watch without music or lyric bars. Describe the action before you read the script.
+   Keep the wide, 30 degree orthographic diorama as the main view. Use close views briefly for hard details.
+   Check the hand, prop and sight line at each important gesture. A caption can hide a missing action.
+2. **Back to master** — Listen with the picture. Use **Screening** and **Music cues** to replay the approach to each chorus.
+   Check what changes on the chosen beat. Leave time for the character to respond.
+3. **Phone size** — Check the finished master at 360 pixels. Include the opening location, small props and all caption rows.
+   Check the actual tape, radio or other treatment. A clear raw plate can lose detail in the master.
+
+Use **Picture** for possible problems. The tool reports a clip after 0.4 seconds with no visible pixel changes.
+It groups copies by clip. It checks the original drawing surface before any later crop or scale.
+A later layer can cover a sprite. A change of colour can also trigger a warning.
+The pass skips fully faded sprites. Check custom drawing, partial cover and the final composition by eye.
+For standard titles it samples ink contrast at two seconds. Custom titles can remain in the silent pass.
+Fast caption warnings estimate reading time for each row. They do not establish the words that the singer used.
+Verify each warning with the finished film. Use a time, an observation and a suggested change for each finding.
 
 Read runs of consecutive frames at each place where a person meets scenery. Each spec is `name:start:step:count:x:y:w:h`.
 
@@ -470,11 +523,16 @@ In the desktop app, `.claude/launch.json` has a `review` config for `preview_sta
 | Motion | Loops each baked clip at true pixels on 3 backgrounds |
 | Subtitles | Lists each line. A click plays that line in the film |
 
+Add `&screen=1` after `?film=<id>` to open the screening report.
+The timeline uses film time. The music map uses song time. The canvas accounts for the prologue.
+Notes keep their film times when you switch between the master and the staging pass.
+
 Keys: Space plays. The arrow keys step 1 frame. Shift with an arrow steps 10 frames. O shows occlusion. G shows the grid. P shows phone size. N opens a note.
 
 The canvas saves notes to `mvs/<id>/review/notes.json`. Read this file when the owner reports notes. A note can arrive while you work, so read the file again before you report.
 
-Treat each render as a draft until the owner approves it. Fix each note, then render again. Reload the canvas. Tell the owner what you could not verify. You cannot hear the song, and you read still frames.
+Treat each render as a draft until the owner approves it. Fix each note, then render again. Reload the canvas.
+Report the listening windows and picture checks you completed. State what you could not verify.
 
 ## Step 12: Finalise
 
@@ -516,6 +574,10 @@ Before you delete, confirm each item from the code. Read which plates and sprite
 
 | Trap | Fix |
 |---|---|
+| A character waves behind a solid shelter for the whole gesture | Check the sprite in the staging pass. Place the wave on clear ground. Let the vehicle cover the exit. |
+| A close view moves a character to a new screen position | Check the original drawing surface before the crop. Check the final framing by eye. |
+| A repeated lyric points to the wrong entrance | Compare the lead-in to each chorus. Keep the sung time, nearest beat and director's cue separate. |
+| The prologue shifts a check twice | Write song seconds in the brief and review files. The canvas adds the prologue to its display. |
 | Printing Japanese fails on this console | Set `PYTHONUTF8=1`, or call `sys.stdout.reconfigure(encoding="utf-8")` |
 | `urllib` fails certificate checks on the fal CDN | Download with `requests`. Do not turn off certificate checks |
 | A fal job finished, but the download failed | Fetch the result by request ID. Do not submit again |

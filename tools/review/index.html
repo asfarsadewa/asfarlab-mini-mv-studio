@@ -22,9 +22,19 @@
   h2 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--soft); font-weight: 600; }
   nav { margin-left: auto; display: flex; gap: 4px; }
   main { padding: 14px 16px 40px; }
-  .view[hidden] { display: none; }
+  [hidden] { display: none !important; }
+  .list button { min-width: 0; overflow-wrap: anywhere; }
+  #screening summary { cursor: pointer; font-weight: 600; }
+  #screening .list { margin-top: 8px; max-height: 170px; }
+  #screening .row { margin-bottom: 6px; }
+  #screening a { color: var(--dusk); }
+  #screening .flag { color: #983c29; }
+  .tl .cue { position: absolute; top: 35px; width: 2px; height: 24px; background: var(--dusk); pointer-events: none; }
 
   .watch { display: grid; grid-template-columns: minmax(280px, min(68vh, 640px)) minmax(280px, 1fr); gap: 16px; align-items: start; }
+  @media (min-width: 821px) and (min-height: 590px) {
+    .watch > :first-child { position: sticky; top: 10px; }
+  }
   @media (max-width: 820px) { .watch { grid-template-columns: 1fr; } nav { margin-left: 0; } }
   .stage { position: relative; width: 100%; aspect-ratio: 1; background: var(--ink); overflow: hidden; }
   .stage video, .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; display: block; }
@@ -111,11 +121,22 @@
           <button id="occ" title="O">Occlusion</button>
           <button id="grid" title="G">Pixel grid</button>
           <button id="phone" title="P">Phone size</button>
+          <button id="staging" aria-pressed="false" hidden>Staging only</button>
         </div>
         <div class="tl" id="tl"><canvas id="wave" width="1200" height="50"></canvas><div class="head" id="head"></div></div>
       </div>
       <div class="side">
         <div class="sub" id="sub"></div>
+        <details class="card" id="screening" hidden>
+          <summary id="screenSummary">Screening</summary>
+          <div class="row">
+            <button id="findingsTab" class="on">Picture</button>
+            <button id="musicTab">Music cues</button>
+            <a id="listen" hidden>Ear check</a>
+          </div>
+          <div class="quiet" id="screenHelp"></div>
+          <div class="list" id="screenList"></div>
+        </details>
         <div class="card">
           <h2>Zoom</h2>
           <div class="lensrow">
@@ -152,15 +173,21 @@
 
   <section class="view" id="view-subs" hidden>
     <p class="quiet" style="margin-top:0">Click a line to hear it in the film. Write corrections as notes on the Film tab.</p>
-    <table><thead><tr><th>Time</th><th>Sung lyric</th><th id="sublabel">Bahasa Indonesia</th></tr></thead><tbody id="subs"></tbody></table>
+    <table><thead><tr><th>Time</th><th>Sung lyric</th><th id="zhlabel" hidden>简体中文</th><th id="sublabel">Bahasa Indonesia</th></tr></thead><tbody id="subs"></tbody></table>
   </section>
 </main>
 <script>
 const $ = id => document.getElementById(id);
 const film = new URLSearchParams(location.search).get('film');
 const base = `/mvs/${film}/`;
-const FPS = 30, G = 360;
-const fmt = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}`;
+let FPS = 30, G = 360;
+let prologue = 0, masterDuration = 0, staging = false, sourceChange = null;
+const filmTime = () => (v.currentTime || 0) + (staging ? prologue : 0);
+const songTimeToFilm = t => t - brief.full.start + prologue;
+const fmt = t => {
+  const centis = Math.round(t * 100);
+  return Math.floor(centis / 6000) + ':' + (centis % 6000 / 100).toFixed(2).padStart(5, '0');
+};
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const json = u => fetch(u).then(r => { if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json(); });
 const COLOURS = [[0,0,0],[255,0,90],[0,200,255],[255,210,0],[60,220,90],[180,80,255],[255,130,0],[0,110,255]];
@@ -188,7 +215,7 @@ async function loadVideo(name) {
   if (v.src) URL.revokeObjectURL(v.src);
   v.src = URL.createObjectURL(blob);
   v.currentTime = at;
-  $('meta').textContent = `${name}, ${(blob.size / 1e6).toFixed(1)} MB, ${brief.grid} grid pixels shown at 1080`;
+  $('meta').textContent = `${decodeURIComponent(name)}, ${(blob.size / 1e6).toFixed(1)} MB, ${brief.grid} grid pixels`;
 }
 
 async function loadOcc(plate, items) {
@@ -213,7 +240,7 @@ const sceneAt = t => scenes.find(s => t >= s.from && t < s.to) || scenes[scenes.
 
 function drawOverlay() {
   octx.clearRect(0, 0, G, G);
-  const s = sceneAt(v.currentTime);
+  const s = sceneAt(filmTime());
   if (showOcc && occMaps[s.plate]) octx.drawImage(occMaps[s.plate].canvas, 0, 0);
   if (showOcc && occMaps[s.plate]) {
     octx.strokeStyle = '#fff'; octx.lineWidth = 1;
@@ -245,18 +272,20 @@ function drawLens() {
 }
 
 function tick() {
-  const t = v.currentTime || 0, dur = v.duration || brief.full.end;
+  const t = filmTime(), dur = masterDuration || v.duration || brief.full.end;
   $('clock').textContent = `${fmt(t)}  f${Math.round(t * FPS)}`;
   $('head').style.left = `${t / dur * 100}%`;
   const line = brief.lines.find(l => t >= l.from && t < l.to);
-  $('sub').innerHTML = line ? `<b>${esc(line.ja)}</b><span>${esc(line.id)}</span>` : '<span>The song has no line here.</span>';
+  $('sub').hidden = staging;
+  $('sub').innerHTML = !staging && line ? `<b>${esc(line.ja)}</b>` +
+    [line.zh, line.id].filter(Boolean).map(s => `<span>${esc(s)}</span>`).join(' · ') : '<span>The song has no line here.</span>';
   drawOverlay();
   drawLens();
 }
 
 function seek(t, pause = true) {
   if (pause) { v.pause(); }
-  v.currentTime = Math.max(0, Math.min(t, (v.duration || 999) - 0.01));
+  v.currentTime = Math.max(0, Math.min(t - (staging ? prologue : 0), (v.duration || 999) - 0.01));
 }
 function step(n) { v.pause(); v.currentTime = Math.max(0, (Math.round(v.currentTime * FPS) + n) / FPS + 0.001); }
 
@@ -265,7 +294,12 @@ function setRate(r) {
   document.querySelectorAll('.rate').forEach(b => b.classList.toggle('on', +b.dataset.rate === r));
 }
 const toggle = id => { const on = !$(id).classList.contains('on'); $(id).classList.toggle('on', on); return on; };
-const togglePlay = () => v.paused ? v.play() : v.pause();
+async function togglePlay() {
+  // Apply the click to the requested clip, even if its download is still running.
+  if (sourceChange) await sourceChange;
+  if (v.paused) await v.play();
+  else v.pause();
+}
 
 function renderChecks() {
   const seen = new Set(notes.filter(n => n.check).map(n => n.check));
@@ -284,7 +318,7 @@ function renderChecks() {
 
 function renderNotes() {
   notes.sort((a, b) => a.t - b.t);
-  const dur = v.duration || brief.full.end;
+  const dur = masterDuration || v.duration || brief.full.end;
   document.querySelectorAll('.tl .note').forEach(n => n.remove());
   notes.forEach(n => { const m = document.createElement('div'); m.className = 'note'; m.style.left = `${n.t / dur * 100}%`; if (n.check) m.style.background = '#2e7a3c'; $('tl').appendChild(m); });
   $('notes').innerHTML = notes.length ? notes.map((n, i) => `<div><a data-t="${esc(n.t)}">${fmt(n.t).slice(0, 7)}</a><p></p><button data-del="${i}" aria-label="Delete note">×</button></div>`).join('') : '<span class="quiet">The film has no notes yet.</span>';
@@ -307,7 +341,7 @@ async function saveNotes() {
       const r = await fetch(`/api/notes/${encodeURIComponent(film)}`, { method: 'POST', body: JSON.stringify(notes) });
       if (!r.ok) throw new Error(r.status);
     }
-    $('saved').textContent = `Claude can read ${notes.length} saved notes.`;
+    $('saved').textContent = `Saved notes: ${notes.length}`;
   } catch (e) { $('saved').textContent = 'The save failed. Keep this tab open.'; }
   finally { saving = false; }
 }
@@ -328,7 +362,7 @@ function timeline() {
     d.style.left = `${l.from / dur * 100}%`; d.style.width = `${(l.to - l.from) / dur * 100}%`;
     tl.insertBefore(d, $('wave'));
   });
-  const set = e => { const r = tl.getBoundingClientRect(); seek((e.clientX - r.left) / r.width * (v.duration || dur), false); };
+  const set = e => { const r = tl.getBoundingClientRect(); seek((e.clientX - r.left) / r.width * dur, false); };
   tl.onpointerdown = e => { tl.setPointerCapture(e.pointerId); set(e); tl.onpointermove = set; };
   tl.onpointerup = () => { tl.onpointermove = null; };
 }
@@ -336,14 +370,16 @@ function timeline() {
 async function waveform() {
   const a = await json(`${base}music/${brief.take}.analysis.json`);
   const c = $('wave').getContext('2d'), W = 1200, H = 50;
-  const per = a.level.length / W;
+  const {start, end} = brief.full;
   c.fillStyle = '#8a8478';
   for (let x = 0; x < W; x++) {
-    const h = a.level[Math.floor(x * per)] * H;
+    const t = x / W * masterDuration - prologue + start;
+    if (t < start || t >= end) continue;
+    const h = (a.level[Math.floor(t * a.fps)] || 0) * H;
     c.fillRect(x, H - h, 1, h);
   }
   c.fillStyle = '#c4442a';
-  a.beats.forEach(b => c.fillRect(b / (a.level.length / a.fps) * W, H - 5, 1, 5));
+  a.beats.filter(b => b >= start && b < end).forEach(b => c.fillRect(songTimeToFilm(b) / masterDuration * W, H - 5, 1, 5));
 }
 
 async function clips() {
@@ -383,9 +419,15 @@ async function clips() {
 }
 
 function subs() {
-  $('subs').innerHTML = brief.lines.map((l, i) => `<tr data-i="${i}"><td>${fmt(l.from).slice(0, 7)}</td><td class="ja">${esc(l.ja)}</td><td>${esc(l.id)}</td></tr>`).join('');
-  $('subs').querySelectorAll('tr').forEach(r => r.onclick = () => {
+  const zh = brief.lines.some(l => l.zh), id = brief.lines.some(l => l.id);
+  $('zhlabel').hidden = !zh;
+  $('sublabel').hidden = !id;
+  $('subs').innerHTML = brief.lines.map((l, i) => `<tr data-i="${i}"><td>${fmt(l.from)}</td><td class="ja">${esc(l.ja)}</td>` +
+    (zh ? `<td>${esc(l.zh || '')}</td>` : '') + (id ? `<td>${esc(l.id || '')}</td>` : '') + '</tr>').join('');
+  $('subs').querySelectorAll('tr').forEach(r => r.onclick = async () => {
     showView('watch');
+    if (sourceChange) await sourceChange;
+    if (staging) await $('staging').onclick();
     seek(brief.lines[+r.dataset.i].from - 0.3, false);
     setRate(1);
     v.play();
@@ -435,7 +477,8 @@ function wire() {
   $('save').onclick = () => {
     const text = $('note').value.trim();
     if (!text) return;
-    notes.push({ t: +v.currentTime.toFixed(2), frame: Math.round(v.currentTime * FPS), scene: sceneAt(v.currentTime).name, text });
+    const t = filmTime();
+    notes.push({ t: +t.toFixed(2), frame: Math.round(t * FPS), scene: sceneAt(t).name, text });
     $('note').value = '';
     saveNotes();
   };
@@ -454,6 +497,9 @@ function wire() {
 }
 
 const fail = e => { document.querySelector('main').innerHTML = `<p class="err">The canvas failed to load. ${esc(e.message)}</p>`; };
+</script>
+<script src="screening.js"></script>
+<script>
 
 (async () => {
   if (!film) {
@@ -463,19 +509,22 @@ const fail = e => { document.querySelector('main').innerHTML = `<p class="err">T
     return;
   }
   [brief, review] = await Promise.all([json(`${base}brief.json`), json(`${base}review.json`)]);
-  // A typewriter prologue plays before the song. Every song time moves later by its length.
+  FPS = brief.fps;
+  G = brief.grid;
+  overlay.width = overlay.height = G;
+  // Keep review notes on the delivered film clock, including its prologue.
   const pro = await json(`${base}prologue.json`).catch(() => null);
-  if (pro && pro.seconds > 0) {
-    const off = pro.seconds;
-    brief.lines = brief.lines.map(l => ({ ...l, from: l.from + off, to: l.to + off }));
-    review.scenes = [{ name: 'Prologue', from: 0, to: off, plate: null, night: false },
-      ...review.scenes.map(s => ({ ...s, from: s.from + off, to: s.to + off }))];
-    review.checks = (review.checks || []).map(c => ({ ...c, t: c.t + off }));
-  }
-  scenes = review.scenes;
+  prologue = pro?.seconds || 0;
+  const {start, end} = brief.full;
+  const inWindow = s => s.to > start && s.from < end;
+  const offset = s => ({...s, from: songTimeToFilm(Math.max(start, s.from)), to: songTimeToFilm(Math.min(end, s.to))});
+  brief.lines = (brief.lines || []).filter(inWindow).map(offset);
+  review.checks = (review.checks || []).filter(c => c.t >= start && c.t < end).map(c => ({ ...c, t: songTimeToFilm(c.t) }));
+  scenes = review.scenes.filter(inWindow).map(offset);
+  if (prologue) scenes.unshift({name: 'Prologue', from: 0, to: prologue, plate: null});
   $('title').textContent = `${brief.title} review`;
   document.title = `${brief.id} review`;
-  if (brief.sub_label) document.getElementById("sublabel").textContent = brief.sub_label;
+  if (brief.sub_label && !brief.lines.some(l => l.zh)) $('sublabel').textContent = brief.sub_label;
   notes = await fetch(`${base}review/notes.json`).then(r => r.ok ? r.json() : []).catch(() => []);
   const occ = await json(`${base}occluders.json`).catch(() => ({}));
   wire(); subs(); renderNotes();
@@ -484,10 +533,12 @@ const fail = e => { document.querySelector('main').innerHTML = `<p class="err">T
   const metadata = new Promise(r => v.addEventListener('loadedmetadata', r, { once: true }));
   await loadVideo(brief.romanized ? `${encodeURIComponent(brief.romanized)}.mp4` : `${brief.id}_mv.mp4`);
   await metadata;
+  masterDuration = v.duration;
   // The renderer adds the studio credit after the last scene.
   const lastTo = scenes[scenes.length - 1].to;
   if (v.duration > lastTo + 0.5) scenes.push({ name: 'End card', from: lastTo, to: v.duration, plate: null, night: false });
   timeline(); renderNotes();
+  loadScreening().catch(e => { $('meta').textContent = e.message; });
   await Promise.all([waveform(), clips().catch(() => { $('clips').innerHTML = '<p class="quiet">The film has no baked clips.</p>'; })]);
 })().catch(fail);
 </script>
