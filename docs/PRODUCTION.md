@@ -748,6 +748,13 @@ Before you delete, confirm each item from the code. Read which plates and sprite
 | A kneeling person stands up again | The `sad_2` clip starts standing. A kneel followed by `sad_2` stands the person up. Rock the person inside the kneeling end of the kneel clip. See `tail` in `examples/film_code/riyoyo_magelang.py` |
 | A led horse hides the person who leads it | A horse behind the walker is nearer the camera on a path that goes up the screen. Put the horse on the far side of the walker |
 | Walkers move along the back edge of a painted road | A painted road bends toward the camera. A straight line from end to end leaves the road. Add a downward offset that shrinks to zero at the far end. Strip the walk at each end |
+| A person vanishes and leaves a shadow | Some library clips, such as `look_back`, walk out of the canvas after about 50 frames. The later frames are empty. Keep the frames before the first empty frame or the first frame that touches the canvas edge. Play them with `pingpong` |
+| A dancer freezes before the first beat | `Sprite.index` clamps a negative time to frame 0. A clip synced to a later beat then holds still. Wrap the time into one cycle of the clip |
+| A walker who faded out counts as frozen | `Sprite.draw` records the frame even at zero reveal. Do not draw a person whose reveal is 0 |
+| A straight-down run never reaches the gate | A run toward the camera covers few screen pixels. At 11 `ppu` it moves about 11 pixels a second. Time the run with the clip `speed`. Start the run earlier, or play it at up to 2 times |
+| A bicycle bakes as a grey ghost | Thin tubes give faint alpha at 9 `ppu`. Make each pixel above a quarter alpha solid, and darken it. See `Prop` in `examples/film_code/solotigo.py` |
+| A vehicle faces the wrong way | Each generated model has its own forward axis. Bake a `sheet` first. Find the tail light or the handlebars in each view. Then choose the heading |
+| `render.py` stops on the test window | `test` in `brief.json` is an object with `start` and `end`. A list stops the tool |
 
 ## Work in parallel
 
