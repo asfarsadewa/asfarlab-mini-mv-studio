@@ -755,6 +755,10 @@ Before you delete, confirm each item from the code. Read which plates and sprite
 | A bicycle bakes as a grey ghost | Thin tubes give faint alpha at 9 `ppu`. Make each pixel above a quarter alpha solid, and darken it. See `Prop` in `examples/film_code/solotigo.py` |
 | A vehicle faces the wrong way | Each generated model has its own forward axis. Bake a `sheet` first. Find the tail light or the handlebars in each view. Then choose the heading |
 | `render.py` stops on the test window | `test` in `brief.json` is an object with `start` and `end`. A list stops the tool |
+| A small coloured detail turns grey after snapping | The palette has 48 colours. A small green plant gets no green slot. Copy its pixels back from the raw plate inside a box. See `plates/keep_green.py` in `mvs/banyu` |
+| A child and an adult in a hug make a tangle | The hug clip does not fit two people of different size. Kneel the adult beside the child. Let the child look up. See the rain scene in `examples/film_code/banyu.py` |
+| A led animal walks through a painted fence | A path across the plate can cross a rail. Trace the open ground first. Bake the animal and the leader in the heading of that ground |
+| A walker stands frozen before the walk | `Sprite.index` holds frame 0 before the start time. Give the person an idle clip before the walk. If the person enters later, do not draw the person before the start |
 
 ## Work in parallel
 
